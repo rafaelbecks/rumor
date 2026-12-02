@@ -1,122 +1,117 @@
-# RUMOR vision
+# Radial Proximity Tracker (RPi Installation Node)
 
-Real-time tracker for a white or translucent anchor. It measures how close the surrounding blobs are, in a circle around that anchor, and streams the result over OSC.
+Sistema de visión artificial en tiempo real diseñado para correr en **Raspberry Pi (OS 64-bit)**. La aplicación captura video desde una cámara web, detecta la presencia de participantes combinando **OpenCV** (detección de blobs por sustracción de fondo) y **MediaPipe** (tracking corporal), y calcula la aproximación radial hacia un objeto central translúcido impreso en 3D.
 
-Python 3.10 or newer. The system `python3` on macOS is often 3.9 — use a newer interpreter (Homebrew `python3.12` works).
+A medida que los participantes se acercan al centro, el sistema evalúa una curva de interpolación parametrizable y emite valores normalizados (`0.0` a `1.0`) vía **OSC (Open Sound Control)** para modular motores de audio y video en tiempo real.
 
-## Run
+---
 
-```bash
-cd vision
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+## 1. Arquitectura del Sistema y Flujo de Datos
 
-python main.py --self-test
-python main.py
+1. **Captura (`vision/camera.py`):** Hilo dedicado (threaded capture) para lectura de cámara USB mediante OpenCV (`CAP_V4L2`), evitando bloqueo por I/O y manteniendo baja latencia en Raspberry Pi (resolución objetivo: `640x480` @ `30fps`).
+2. **Detección Híbrida (`vision/blob_detector.py` y `vision/mp_detector.py`):**
+   - **Modo Blob (OpenCV):** Sustracción de fondo (`cv2.createBackgroundSubtractorMOG2`), filtrado morfológico, umbralización y extracción de contornos (`cv2.findContours`) con cálculo de momentos (`cv2.moments`) para obtener el centroide $(x, y)$ de cada sujeto.
+   - **Modo Pose (MediaPipe):** Inferencia ligera (`PoseLandmarker` / `Solutions Pose` con `model_complexity=0`) para extraer el centro de masa (punto medio de caderas) cuando se requiere mayor robustez frente a sombras o reflejos de la pieza central.
+   - **Máscara de Exclusión Central:** Máscara circular estática en $(C_x, C_y)$ para que la luminiscencia o refracción del objeto translúcido 3D no dispare falsos positivos de blobs en el centro.
+3. **Geometría Radial y Curvas (`core/radial_mapper.py` y `core/curves.py`):**
+   - Define el origen $(C_x, C_y)$ correspondiente a la ubicación física del objeto impreso en 3D dentro del encuadre.
+   - Calcula la distancia euclidiana de cada sujeto al centro:
+     $$d_i = \sqrt{(x_i - C_x)^2 + (y_i - C_y)^2}$$
+   - Normaliza la distancia entre un radio máximo de entrada ($R_{max}$) y un radio mínimo de contacto ($R_{min}$):
+     $$t = 1.0 - \text{clamp}\left(\frac{d - R_{min}}{R_{max} - R_{min}}, 0.0, 1.0\right)$$
+   - Aplica una función de transferencia (curva lineal, exponencial, sigmoide o ease-in-out) sobre $t$ y un filtro **EMA (Exponential Moving Average)** para suavizar saltos bruscos de lectura y garantizar un *decay* orgánico hacia `0.0` cuando los participantes abandonan la zona.
+4. **Comunicación (`network/osc_sender.py`):** Envío de paquetes UDP/OSC mediante `python-osc` hacia las IPs y puertos configurados.
+
+---
+
+## 2. Especificación de Mensajes OSC
+
+El sistema emite a una tasa constante la siguiente estructura de direcciones OSC:
+
+| Dirección OSC | Tipo | Rango | Descripción |
+| :--- | :--- | :--- | :--- |
+| `/installation/closest/norm` | `float` | `0.0` - `1.0` | Valor crudo normalizado del sujeto más cercano al centro (`0.0` = borde exterior, `1.0` = junto al objeto). |
+| `/installation/closest/curve` | `float` | `0.0` - `1.0` | Valor procesado por la curva no lineal y suavizado (principal modulador de A/V). |
+| `/installation/closest/angle` | `float` | `-180.0` - `180.0` | Ángulo de aproximación en grados ($\text{atan2}$) respecto al centro. |
+| `/installation/crowd/count` | `int` | `0` - `N` | Cantidad de sujetos activos dentro del radio de detección ($R_{max}$). |
+| `/installation/crowd/energy` | `float` | `0.0` - `1.0` | Promedio o suma ponderada de proximidad cuando múltiples personas rodean el objeto. |
+
+---
+
+## 3. Configuración (`config.yaml`)
+
+Toda la calibración en sala se ajusta a través del archivo `config.yaml`:
+
+```yaml
+camera:
+  device_id: 0
+  width: 640
+  height: 480
+  fps: 30
+  flip_horizontal: false
+
+tracking:
+  mode: "hybrid" # Opciones: "blob", "mediapipe", "hybrid"
+  min_blob_area: 800
+  max_blob_area: 45000
+  bg_history: 500
+  bg_var_threshold: 25
+  ignore_center_mask_radius: 35
+
+radial_zone:
+  center_x: 320
+  center_y: 240
+  r_min: 40
+  r_max: 220
+
+response_curve:
+  type: "exponential" # Opciones: "linear", "exponential", "sigmoid", "ease_in_out"
+  exponent: 2.5
+  ema_alpha: 0.18
+
+osc:
+  targets:
+    - name: "audio_engine"
+      ip: "127.0.0.1"
+      port: 8000
+    - name: "video_engine"
+      ip: "192.168.1.100"
+      port: 7000
 ```
 
-Camera index, resolution, OSC destination, and the calibration file:
+---
 
-```bash
-python main.py --camera 0 --width 1280 --height 720 \
-  --host 127.0.0.1 --port 8000 \
-  --calibration calibration.json
-```
-
-Other flags: `--hands` (MediaPipe), `--debug`, `--software-exposure` (ignore the camera's exposure even if the driver accepts it), `--no-osc`. `--headless` skips the window and prints the fps once a second. `--frames 150` stops after 150 frames and prints the average. `python main.py --help` prints the same key and OSC reference the app prints on startup.
-
-On macOS, if the window stays black, allow camera access for the terminal or Cursor in System Settings.
-
-If `mediapipe` has no wheel for your machine, install the rest and keep going. Blob tracking does not need it:
-
-```bash
-pip install opencv-python python-osc numpy
-```
-
-## Keys
-
-| Key | Action |
-| --- | --- |
-| `P` | Fijar: a square on every detected blob. Click one to freeze it |
-| `D` | Mascara: the feed, the white mask, range rings, and distance lines |
-| `S` | Guardar: write the faders to `calibration.json` |
-| `L` | Reload that file |
-| `H` | MediaPipe hands on or off |
-| `Q` / `ESC` | Quit |
-
-The top bar is the camera selector (`<` `>`), the OSC host and port, and the calibration faders. **Fijar** (or `P`) draws a square on each blob. Click a square to freeze that object as the anchor and to save the current frame as the empty reference. The frozen object stays where you clicked it; it does not jump to another blob. Click the empty background to release it. **Guardar** (or `S`) writes the faders to `calibration.json`. It does not store the object. **Foco** is autofocus and starts off.
-
-The live view always draws the anchor contour and the radial zone. Debug adds the mask and the measurements.
-
-## Calibration
-
-1. Frame the white or translucent object.
-2. Watch the status line. `expo HW` means the camera took the control. `expo SW` means the driver locked it and the Expo slider is applied in software (same for Gan / ISO).
-3. Press `D`. Raise **Min V** and lower **Max S** until the white mask contains the anchor and not the room. Colored highlights are rejected with a LAB chroma gate tied to Max S.
-4. Stand clear of the object, press **Fijar**, and click the blob you want. That click freezes the object in place and saves the frame as the empty reference. It will not switch to another blob. Click the background to release it. With no lock, the largest white blob is the anchor and neighbors are color blobs again.
-5. **Foco** is autofocus. It starts off so the lens does not hunt.
-6. Set **Zona** to the perimeter you care about. **A min** / **A max** still limit which white blobs can be chosen automatically.
-7. Press **Guardar** or `S`. That writes the faders only.
-
-**Suave** eases the distance sent over OSC. `0` follows the measurement immediately. Higher values lerp it so a new blob does not jump the number. With an object fixed, the view draws the object's own circle, the gold zone circle, and an orange circle at the current radial distance.
-
-**Mascara** shows the white mask beside the image at the same window size.
-
-**Contrast** is 1.0–3.0, **Brightness** is −100–100, **Gamma** is 0.30–3.00. Gamma above 1.0 lifts the midtones. Exposure 50 and Gain 0 are neutral when the adjustment is in software.
-
-## Distance
-
-`0.0` is contact with the anchor's outer edge. `1.0` is the zone circle. Objects outside the circle are ignored. `/radial/frame` reports that same gap as a fraction of the longer side of the picture, so a value of `0.10` means the object is a tenth of the frame away from the anchor.
+## 4. Estructura del Proyecto
 
 ```text
-euclidean  = hypot(nearest_point - anchor_centroid)
-radius     = anchor radius in that direction
-gap        = max(0, euclidean - radius)
-normalized = gap / max(1, zone_radius - radius)
+radial-installation-tracker/
+├── README.md
+├── requirements.txt
+├── config.yaml
+├── main.py                  # Punto de entrada (--headless o --debug-gui)
+├── vision/
+│   ├── __init__.py
+│   ├── camera.py            # Captura multihilo V4L2 con auto-reconexión
+│   ├── blob_detector.py     # Pipeline OpenCV (MOG2 + morfología + contornos + máscara central)
+│   └── mp_detector.py       # Pipeline MediaPipe optimizado para ARM64
+├── core/
+│   ├── __init__.py
+│   ├── radial_mapper.py     # Cálculo polar (distancia, ángulo) y normalización
+│   └── curves.py            # Funciones de transferencia y filtro EMA
+└── network/
+    ├── __init__.py
+    └── osc_sender.py        # Despachador OSC multitarjet
 ```
 
-```text
-                 zone edge = 1.0
-              ·················
-            ·                   ·
-           ·     neighbor        ·
-           ·         |           ·
-            ·        | gap      ·
-              ·   (anchor)    ·
-                ·············
-                  contact = 0.0
-```
+---
 
-Angle is degrees from the anchor centroid toward that nearest point: `0°` image-right, `90°` down, `180°` left, `270°` up. Anchor position is normalized with `(0, 0)` at the top-left of the frame.
+## 5. Modos de Ejecución y Controles de Calibración
 
-The largest white blob is the anchor. Smaller white blobs, colored or dark blobs, and (when enabled) MediaPipe hands are the neighbors. A hand replaces a blob at the same spot so one person is not counted twice. Bodies that are not detected as hands still show up as blobs. At most 16 neighbors are sent, closest first.
-
-## OSC
-
-UDP, default `127.0.0.1:8000`, every frame.
-
-| Address | Arguments |
-| --- | --- |
-| `/anchor/position` | `norm_x`, `norm_y` |
-| `/radial/nearest` | `normalized_distance`, `raw_pixel_distance`, `angle_degrees` |
-| `/radial/distance` | `normalized_distance` |
-| `/radial/frame` | `frame_distance` |
-| `/radial/objects` | `count`, `dist_1`, `dist_2`, … |
-
-`raw_pixel_distance` is the gap in pixels (`0` when touching). `/radial/distance` is the normalized gap by itself. `/radial/frame` is that gap divided by the longer side of the frame. The `dist_*` values are normalized gaps. A lost anchor sends `-1 -1`. An empty zone sends `-1` on the distance addresses, `-1 -1 -1` on `/radial/nearest`, and `count 0`.
-
-Listen locally:
-
-```bash
-python - <<'PY'
-from pythonosc.dispatcher import Dispatcher
-from pythonosc.osc_server import BlockingOSCUDPServer
-
-dispatcher = Dispatcher()
-dispatcher.set_default_handler(lambda address, *args: print(address, args))
-BlockingOSCUDPServer(("127.0.0.1", 8000), dispatcher).serve_forever()
-PY
-```
-
-The first time you press `H`, the app downloads the MediaPipe hand model into `vision/models/` (gitignored) and caches it.
+- **Modo Calibración (`python main.py --debug-gui`):**
+  Abre una ventana de OpenCV mostrando la cámara en vivo, los anillos de $R_{min}$, $R_{max}$, la máscara de exclusión del objeto central, los vectores desde cada sujeto hacia el centro y un medidor visual con el valor actual de la curva.
+  - `Click Izquierdo`: Redefine el centro $(C_x, C_y)$ donde está ubicado el objeto 3D.
+  - `Tecla B`: Reinicia/recalibrar el modelo de fondo de OpenCV.
+  - `Tecla S`: Guarda las coordenadas actuales en `config.yaml`.
+  - `Tecla Q` / `ESC`: Cierra la aplicación.
+- **Modo Producción / Instalación (`python main.py --headless`):**
+  Desactiva todo el renderizado gráfico (`cv2.imshow`) para ahorrar recursos en la Raspberry Pi y corre enviando únicamente telemetría OSC.

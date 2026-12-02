@@ -3,8 +3,8 @@
 #include <WebSocketsServer.h>
 #include <ESPmDNS.h>
 
-const char* ssid = "Personal-256";
-const char* password = "";
+const char* ssid = "Elezitak";
+const char* password = "32996117";
 
 const int TRIG_PIN = 25;
 const int ECHO_PIN = 26;

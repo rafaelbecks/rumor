@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Recipiente</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.185.1",
+    "three/addons/": "https://esm.sh/three@0.185.1/addons/",
+    "tweakpane": "https://esm.sh/tweakpane@4.0.5"
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; height: 100%; background: #141416; color: #d8d4cc; }
+  canvas { display: block; }
+  #pane { position: fixed; top: 16px; right: 16px; width: 300px; z-index: 2; }
+  #note {
+    position: fixed; left: 16px; bottom: 14px; z-index: 2;
+    font: 12px/1.4 "IBM Plex Mono", ui-monospace, monospace;
+    color: #9a968e; letter-spacing: 0.01em;
+  }
+  #status {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    font: 13px/1.4 "IBM Plex Mono", ui-monospace, monospace;
+    color: #b7b3ab; pointer-events: none;
+  }
+  #status[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="status">cargando modelo…</div>
+<div id="pane"></div>
+<div id="note">el archivo original no cambia · exportar OBJ guarda esta forma</div>
+<script type="module" src="./contour.js"></script>
+</body>
+</html>
