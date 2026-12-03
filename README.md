@@ -12,7 +12,7 @@ RUMOR, la app JUCE en la misma Pi, escucha ese OSC y lo reparte en dos motores: 
 
 Los parámetros, presets y el puerto OSC se ajustan desde la app web (`remote/`, Node.js y Socket.IO) en [http://rumor.luminode.studio:5000](http://rumor.luminode.studio:5000). Esa página es también la verificación de sensores y actuadores: muestra la lectura OSC y permite mover el sintetizador y PaulXStretch.
 
-El rumor, aquí, es la cercanía. No hay un botón que disparar: mientras alguien se queda junto al agua el sonido se espesa y el recipiente vibra; cuando se aleja, la pieza vuelve al silencio.
+Simulador de la pieza en Three.js: [https://rumor-simulacion.netlify.app/](https://rumor-simulacion.netlify.app/).
 
 Esquema de conexión y de la electrónica: [docs/rumor-sistema.png](docs/rumor-sistema.png) (fuente editable [docs/rumor-sistema.svg](docs/rumor-sistema.svg)).
 
@@ -22,14 +22,16 @@ Esquema de conexión y de la electrónica: [docs/rumor-sistema.png](docs/rumor-s
 
 ## 3. Qué del repositorio se usó
 
-| En la pieza | Qué es |
-| --- | --- |
-| `vision/` | Cámara USB y distancia radial. MediaPipe + blobs. OSC. |
-| `app/`, `src/`, `engines/` | App JUCE: sintetizador, PaulXStretch, mapeo OSC. |
-| `remote/` | App web de calibración (Socket.IO). |
-| `hardware/recipient/` | Recipientes 3D que se imprimieron y se usaron (`export-circle.obj`, `alcantarilla-extruida.obj`). |
-| `config/` | Ejemplo de mapeo y de puerto OSC. |
-| `scripts/encender.sh` | Enciende visión y después RUMOR. |
+
+| En la pieza                | Qué es                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vision/`                  | Cámara USB y distancia radial. MediaPipe + blobs. OSC.                                                                                                                                                                                                                                                                                                                            |
+| `app/`, `src/`, `engines/` | App JUCE: sintetizador, PaulXStretch, mapeo OSC.                                                                                                                                                                                                                                                                                                                                  |
+| `remote/`                  | App web de calibración (Socket.IO).                                                                                                                                                                                                                                                                                                                                               |
+| `hardware/recipient/`      | Modelos que se imprimieron. STL de impresión: `recipiente-rumor-imprimir.stl`, `recipiente-extruido.stl`, `recipiente-extruido-print.stl`, `recipiente-extruido-sin-suelo.stl`. Contornos y mallas de origen: `recipiente-contorno.svg`, `recipiente-contorno-sin-suelo.svg`, `recipiente-contorno-sin-suelo-uniforme.svg`, `recipiente-circulo.obj`, `recipiente-editado-2.obj`. |
+| `config/`                  | Ejemplo de mapeo y de puerto OSC.                                                                                                                                                                                                                                                                                                                                                 |
+| `scripts/encender.sh`      | Enciende visión y después RUMOR.                                                                                                                                                                                                                                                                                                                                                  |
+
 
 No forman parte de la pieza montada: los SVG de alcantarilla en `hardware/alcantarilla/` y `hardware/jean-jaures/` (no se fabricaron ni se instalaron), el sketch capacitivo de `firmware/capacitive-sensor/` y el ultrasonido de `firmware/ultrasonic-esp32/`. El tracker de Processing dentro de `vision/processing/` tampoco: corre el `main.py` de Python.
 
@@ -53,9 +55,9 @@ cd ~/rumor
 
 El script activa el venv de `vision`, lanza `python main.py --headless` y después abre RUMOR.
 
-5. En la ventana de RUMOR, ajustes de audio: la **placa USB**, 48000 Hz, buffer 256 o 512. No dejes HDMI ni el jack de auriculares de la Pi.
-6. Puerto OSC de RUMOR en **8000**, el mismo que `vision/config.yaml`.
-7. Abrí [http://rumor.luminode.studio:5000](http://rumor.luminode.studio:5000), vinculá el equipo y comprobá que la lectura de proximidad se mueve al acercarte. Subí el volumen del PAM8610 hasta que el agua responda sin distorsión. Encendé la linterna.
+1. En la ventana de RUMOR, ajustes de audio: la **placa USB**, 48000 Hz, buffer 256 o 512. La Pi 5 no tiene salida de jack: sin esa placa no hay audio.
+2. Puerto OSC de RUMOR en **8000**, el mismo que `vision/config.yaml`.
+3. Abrí [http://rumor.luminode.studio:5000](http://rumor.luminode.studio:5000), vinculá el equipo y comprobá que la lectura de proximidad se mueve al acercarte. Subí el volumen del PAM8610 hasta que el agua responda sin distorsión. Encendé la linterna.
 
 La primera vez, la cámara se calibra con ventana: `python main.py --debug-gui` dentro del venv (clic para el centro, `S` guarda, `B` reinicia el fondo).
 
@@ -72,16 +74,16 @@ No desconectes la placa de sonido ni los excitadores con el amplificador alto.
 
 ## 5. Errores, y cómo seguir
 
-| Qué pasa | Qué hacer |
-| --- | --- |
-| Hay audio en HDMI o en el jack de la Pi, y los excitadores callan. | En RUMOR, la salida tiene que ser la interfaz USB. Si no aparece, reconectala y reabrí la app. 48000 Hz, buffer 256 o 512. |
-| La visión corre y el sonido no reacciona a la distancia. | El puerto no coincide. Visión emite a `127.0.0.1:8000`. En RUMOR el puerto OSC tiene que ser 8000 (el valor de fábrica de la app es 9000). |
-| La ventana de RUMOR no elige dispositivo y queda en silencio. | Cerrá y volvé a abrir después de enchufar la placa. Una sola interfaz USB. `aplay -l` tiene que listarla. |
-| La cámara no abre. | `v4l2-ctl --list-devices`. El usuario tiene que estar en el grupo `video`. Cable de datos, no solo de carga. |
-| MediaPipe no instala en la Pi, o la Pi se va a swap. | En `vision/config.yaml`, `tracking.mode: "blob"`. El radial sigue funcionando sin pose. |
-| La web de calibración no vincula. | La URL en RUMOR es `http://rumor.luminode.studio:5000`. Misma red. Si el hub es local: `cd remote && npm start` y `ws://<ip-de-la-pi>:5000`. |
-| El agua no se mueve y el subwoofer sí. | Canal del PAM8610 hacia los DAEX25W-8, no hacia otro parlante. Volumen bajo: los excitadores saturan si se los empuja. |
-| Tras un corte de luz la pieza no vuelve sola. | Hace falta el escritorio abierto y `./scripts/encender.sh`. La calibración de la cámara (centro y radios) queda en `vision/config.yaml` si se guardó con `S`. |
+
+| Qué pasa                                                           | Qué hacer                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No hay sonido.                                                     | La Raspberry Pi 5 no tiene salida de jack: el audio sale por la placa USB. En las opciones de sonido de JUCE elegí esa interfaz. Si no aparece, en `alsamixer` (F6) comprobá que la Pi la reconoce.                                                          |
+| Suena un solo lado, o el excitador y el subwoofer quedan cruzados. | El paneo cambia según cómo se conectó la placa y los cables de parlante al PAM8610. En el módulo de salida de la app JUCE se puede panear para elegir el canal.                                                                                              |
+| La cámara no abre.                                                 | `v4l2-ctl --list-devices`. El usuario tiene que estar en el grupo `video`. Cable de datos, no solo de carga.                                                                                                                                                 |
+| MediaPipe no instala en la Pi, o la Pi se va a swap.               | En `vision/config.yaml`, `tracking.mode: "blob"`. El radial sigue funcionando sin pose.                                                                                                                                                                      |
+| La web de calibración no vincula.                                  | La URL en RUMOR es `http://rumor.luminode.studio:5000`. Misma red. Si el hub es local: `cd remote && npm start` y `ws://<ip-de-la-pi>:5000`. También hay una versión desplegada en [https://rumor-remote.onrender.com/](https://rumor-remote.onrender.com/). |
+| El agua no se mueve y el subwoofer sí.                             | Canal del PAM8610 hacia los DAEX25W-8, no hacia otro parlante. Volumen bajo: los excitadores saturan si se los empuja. Subir el parámetro timbre (agrega armónicos) también ayuda cuando el gain es muy bajo.                                                |
+
 
 El log de la visión, mientras el script está corriendo, es `/tmp/rumor-vision.log`.
 
@@ -92,6 +94,8 @@ El log de la visión, mientras el script está corriendo, es `/tmp/rumor-vision.
 La verificación es la app web de calibración, ya en el repo (`remote/`):
 
 [http://rumor.luminode.studio:5000](http://rumor.luminode.studio:5000)
+
+También está desplegada en [https://rumor-remote.onrender.com/](https://rumor-remote.onrender.com/).
 
 Con RUMOR vinculado se lee el OSC de la cámara (la distancia radial tiene que cambiar al acercarse) y se puede prender y mover el sintetizador y PaulXStretch. Eso alcanza para oír excitadores y subwoofer por separado, bajando un motor y subiendo el otro.
 
@@ -108,15 +112,22 @@ python main.py --debug-gui
 ## Descargas
 
 <!-- RUMOR_DOWNLOADS:START -->
-| Plataforma | Descarga |
-| ---------- | -------- |
-| **macOS** | _pending_ (not in this build) |
-| **Windows** | [RUMOR-windows.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-windows.zip) |
+
+
+
+
+| Plataforma                        | Descarga                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **macOS**                         | *pending* (not in this build)                                                                                    |
+| **Windows**                       | [RUMOR-windows.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-windows.zip)             |
 | **Linux (Raspberry Pi, aarch64)** | [RUMOR-linux-aarch64.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-linux-aarch64.zip) |
 
-Última publicación: `2026-11-13` · commit [`ce333c0`](https://github.com/rafaelbecks/rumor/commit/ce333c00d7b4aaa5c93e8aadbe3e7dbe046f6f2f) · [CI run](https://github.com/rafaelbecks/rumor/actions/runs/43522010032)
+
+Última publicación: `2026-11-13` · commit `[ce333c0](https://github.com/rafaelbecks/rumor/commit/ce333c00d7b4aaa5c93e8aadbe3e7dbe046f6f2f)` · [CI run](https://github.com/rafaelbecks/rumor/actions/runs/43522010032)
 
 También en [Releases → Latest](https://github.com/rafaelbecks/rumor/releases/latest).
 <!-- RUMOR_DOWNLOADS:END -->
+
+
 
 Compilar en la Pi está en [docs/raspberry-pi.md](docs/raspberry-pi.md). En Mac: `./scripts/build-mac.sh`.

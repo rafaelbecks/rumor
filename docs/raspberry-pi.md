@@ -7,7 +7,7 @@ La pieza corre en una Raspberry Pi 5 (4 GB): `vision` y el Standalone de RUMOR. 
 - Raspberry Pi 5, 4 GB, fuente 27 W, cooler.
 - microSD de 32 GB o más.
 - Cámara USB (UVC, `/dev/video0`). El código no abre una cámara CSI.
-- Placa de sonido USB. El jack de auriculares de la Pi no va a los excitadores.
+- Placa de sonido USB. La Pi 5 no tiene salida de jack, así que el audio de la pieza sale por esta placa.
 - PAM8610, subwoofer y excitadores DAEX25W-8, del lado del audio, no por USB.
 
 La linterna se enciende a mano. No hay Arduino en esta versión de la pieza.
@@ -19,7 +19,7 @@ Sí:
 - `vision/` — distancia radial. Python, OpenCV y MediaPipe. OSC.
 - La app JUCE (`app/`, `src/`, `engines/`) — sintetizador y PaulXStretch.
 - `remote/` — la app web de calibración, si el hub corre en la Pi en vez de en luminode.
-- `hardware/recipient/` — los recipientes 3D que se imprimieron (`export-circle.obj`, `alcantarilla-extruida.obj`). No se compilan: ya están en la pieza.
+- `hardware/recipient/` — los modelos que se imprimieron (`recipiente-rumor-imprimir.stl`, `recipiente-extruido.stl`, `recipiente-extruido-print.stl`, `recipiente-extruido-sin-suelo.stl`, más los contornos SVG y las mallas OBJ). No se compilan: ya están en la pieza.
 - `scripts/encender.sh` — levanta visión y después RUMOR.
 - `config/` — ejemplo de mapeo. El puerto OSC de la visión es 8000.
 
