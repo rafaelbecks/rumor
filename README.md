@@ -18,6 +18,10 @@ Esquema de conexión y de la electrónica: [docs/rumor-sistema.png](docs/rumor-s
 
 ![Esquema de conexión de RUMOR](docs/rumor-sistema.png)
 
+La placa de amplificación de cuatro salidas mono está en [hardware/ampli/RUMOR-AMPLI-correcion_pcb.png](hardware/ampli/RUMOR-AMPLI-correcion_pcb.png) (Fritzing [hardware/ampli/RUMOR-AMPLI-correcion.fzz](hardware/ampli/RUMOR-AMPLI-correcion.fzz)). Dos PAM8403, rotulados en la placa como PAM 8405 y PAM 8406, toman AUDIO IN1 y AUDIO IN2 y los separan en Parlante1, Parlante2, Parlante3 y Parlante5. Cada salida tiene su volumen (VOL L1 a VOL L4). La alimentación entra por POWER IN1.
+
+![Amplificador de cuatro salidas mono](hardware/ampli/RUMOR-AMPLI-correcion_pcb.png)
+
 ---
 
 ## 3. Qué del repositorio se usó
@@ -29,6 +33,7 @@ Esquema de conexión y de la electrónica: [docs/rumor-sistema.png](docs/rumor-s
 | `app/`, `src/`, `engines/` | App JUCE: sintetizador, PaulXStretch, mapeo OSC.                                                                                                                                                                                                                                                                                                                                  |
 | `remote/`                  | App web de calibración (Socket.IO).                                                                                                                                                                                                                                                                                                                                               |
 | `hardware/recipient/`      | Modelos que se imprimieron. STL de impresión: `recipiente-rumor-imprimir.stl`, `recipiente-extruido.stl`, `recipiente-extruido-print.stl`, `recipiente-extruido-sin-suelo.stl`. Contornos y mallas de origen: `recipiente-contorno.svg`, `recipiente-contorno-sin-suelo.svg`, `recipiente-contorno-sin-suelo-uniforme.svg`, `recipiente-circulo.obj`, `recipiente-editado-2.obj`. |
+| `hardware/ampli/`          | Placa de amplificación de cuatro salidas mono. PCB: `RUMOR-AMPLI-correcion_pcb.png`. Fritzing: `RUMOR-AMPLI-correcion.fzz`.                                                                                                                                                                                                                                                        |
 | `config/`                  | Ejemplo de mapeo y de puerto OSC.                                                                                                                                                                                                                                                                                                                                                 |
 | `scripts/encender.sh`      | Enciende visión y después RUMOR.                                                                                                                                                                                                                                                                                                                                                  |
 
