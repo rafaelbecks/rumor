@@ -117,18 +117,13 @@ python main.py --debug-gui
 ## Descargas
 
 <!-- RUMOR_DOWNLOADS:START -->
-
-
-
-
-| Plataforma                        | Descarga                                                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **macOS**                         | *pending* (not in this build)                                                                                    |
-| **Windows**                       | [RUMOR-windows.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-windows.zip)             |
+| Plataforma | Descarga |
+| ---------- | -------- |
+| **macOS** | _pending_ (not in this build) |
+| **Windows** | [RUMOR-windows.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-windows.zip) |
 | **Linux (Raspberry Pi, aarch64)** | [RUMOR-linux-aarch64.zip](https://github.com/rafaelbecks/rumor/releases/latest/download/RUMOR-linux-aarch64.zip) |
 
-
-Última publicación: `2026-11-13` · commit `[ce333c0](https://github.com/rafaelbecks/rumor/commit/ce333c00d7b4aaa5c93e8aadbe3e7dbe046f6f2f)` · [CI run](https://github.com/rafaelbecks/rumor/actions/runs/43522010032)
+Última publicación: `2026-12-03` · commit [`6474717`](https://github.com/rafaelbecks/rumor/commit/64747178ebb726b3ff1b852fa48105ff035b6d7f) · [CI run](https://github.com/rafaelbecks/rumor/actions/runs/47170379999)
 
 También en [Releases → Latest](https://github.com/rafaelbecks/rumor/releases/latest).
 <!-- RUMOR_DOWNLOADS:END -->
